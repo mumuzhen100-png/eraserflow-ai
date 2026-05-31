@@ -1,0 +1,1333 @@
+﻿<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 影片與圖片無痕去浮水印大師</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 隱藏滾動條但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        canvas {
+            touch-action: none;
+        }
+        /* 拖曳檔案時的特殊發光動畫 */
+        .drag-over-active {
+            border-color: #6366f1 !important;
+            background-color: rgba(99, 102, 241, 0.1) !important;
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.25) inset, 0 0 20px rgba(99, 102, 241, 0.15);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white overflow-x-hidden" id="app-body">
+
+    <!-- 頂部導航欄 -->
+    <header class="border-b border-slate-900 bg-slate-950/80 backdrop-blur sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-tr from-indigo-500 to-purple-500 p-2.5 rounded-xl shadow-lg shadow-indigo-500/20">
+                <i class="fa-solid fa-wand-magic-sparkles text-xl text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-slate-400">EraserFlow AI</h1>
+                <p class="text-xs text-indigo-400">影片與圖片浮水印/浮標無痕消除器</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <div class="hidden md:flex items-center space-x-2 text-xs bg-slate-900 px-3 py-1.5 rounded-full border border-slate-800">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-slate-300 font-medium">100% 本地隱私安全處理</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主體內容 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 左側控制面板 -->
+        <section class="lg:col-span-4 flex flex-col space-y-6">
+            
+            <!-- 功能模式切換 -->
+            <div class="bg-slate-900 p-1.5 rounded-xl border border-slate-800 flex">
+                <button id="tab-image" onclick="switchTab('image')" class="flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-lg shadow-indigo-600/10">
+                    <i class="fa-regular fa-image"></i>
+                    <span>圖片去浮水印</span>
+                </button>
+                <button id="tab-video" onclick="switchTab('video')" class="flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center justify-center space-x-2 text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-clapperboard"></i>
+                    <span>影片去浮水印</span>
+                </button>
+            </div>
+
+            <!-- 檔案控制與設定項 -->
+            <div class="bg-slate-900 rounded-2xl border border-slate-800 p-5 space-y-5 shadow-xl relative" id="control-panel">
+                
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-base text-slate-200 flex items-center space-x-2">
+                        <i class="fa-solid fa-sliders text-indigo-400"></i>
+                        <span>工具與設定</span>
+                    </h2>
+                    <button id="btn-demo" onclick="loadDemo()" class="text-xs bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 px-3 py-1.5 rounded-lg font-medium transition-all">
+                        ⚡ 載入測試範例
+                    </button>
+                </div>
+
+                <!-- 標記工具 -->
+                <div class="space-y-3">
+                    <label class="text-xs font-semibold text-slate-400 tracking-wider uppercase">標記工具種類</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="tool-brush" onclick="setTool('brush')" class="py-2.5 text-xs font-bold rounded-lg border flex items-center justify-center space-x-2 transition-all bg-indigo-500/10 border-indigo-500 text-indigo-300">
+                            <i class="fa-solid fa-paint-brush"></i>
+                            <span>神奇畫筆</span>
+                        </button>
+                        <button id="tool-rect" onclick="setTool('rect')" class="py-2.5 text-xs font-bold rounded-lg border flex items-center justify-center space-x-2 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200">
+                            <i class="fa-regular fa-square"></i>
+                            <span>矩形框選</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 筆刷大小調節 -->
+                <div id="brush-size-container" class="space-y-2">
+                    <div class="flex justify-between text-xs font-medium">
+                        <span class="text-slate-400">筆刷大小 (Paint Size)</span>
+                        <span id="brush-size-val" class="text-indigo-400 font-bold">25 px</span>
+                    </div>
+                    <input type="range" id="brush-size" min="5" max="100" value="25" oninput="updateBrushSize(this.value)" class="w-full accent-indigo-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- 演算法參數調節 -->
+                <div class="space-y-3 pt-2 border-t border-slate-850">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">AI 邊緣融合度</span>
+                        <span id="blend-val" class="text-xs text-indigo-400 font-bold">3 圈</span>
+                    </div>
+                    <input type="range" id="param-radius" min="1" max="10" value="3" oninput="document.getElementById('blend-val').innerText = this.value + ' 圈'" class="w-full accent-indigo-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer">
+                    <p class="text-[11px] text-slate-500 leading-relaxed">融合度越高，修復邊緣與周圍背景的過渡就越柔和，適合漸層或較複雜的背景。</p>
+                </div>
+
+                <!-- 匯出格式選擇 (僅影片模式) -->
+                <div id="export-format-container" class="space-y-2 pt-2 border-t border-slate-850 hidden">
+                    <label class="text-xs font-semibold text-slate-400 tracking-wider uppercase">匯出影片格式</label>
+                    <select id="export-format" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500">
+                        <option value="mp4">MP4 格式 (.mp4) - 高相容、含原音</option>
+                        <option value="webm" selected>WebM 格式 (.webm) - 極速、含原音</option>
+                    </select>
+                    <p id="format-support-hint" class="text-[10px] text-slate-400 leading-relaxed"></p>
+                </div>
+
+                <!-- 操縱按鈕 -->
+                <div class="space-y-2 pt-4 border-t border-slate-850">
+                    <button id="btn-process" onclick="processInpaint()" disabled class="w-full py-3.5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/15 hover:shadow-indigo-600/30 transition-all duration-300 flex items-center justify-center space-x-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>開始無痕修復</span>
+                    </button>
+                    <button id="btn-clear" onclick="clearMask()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-semibold rounded-lg border border-slate-700/50 transition-all flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-eraser"></i>
+                        <span>清除所有標記</span>
+                    </button>
+                </div>
+
+                <!-- 控制台未解鎖時的半透明遮罩 (引導使用者先上傳) -->
+                <div id="control-lock" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px] rounded-2xl flex flex-col items-center justify-center text-center p-4 transition-all duration-300 z-10">
+                    <div class="bg-slate-950/90 border border-slate-800 p-4 rounded-xl shadow-2xl max-w-[240px]">
+                        <i class="fa-solid fa-arrow-right-to-bracket text-2xl text-indigo-400 mb-2 animate-bounce"></i>
+                        <p class="text-xs font-semibold text-slate-200">請先在右側拖入或選取檔案以解鎖工具箱</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 使用說明指南 -->
+            <div class="bg-slate-900/40 rounded-2xl border border-slate-800 p-5 space-y-3">
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center space-x-1.5">
+                    <i class="fa-regular fa-lightbulb text-amber-400"></i>
+                    <span>快速上手指南</span>
+                </h3>
+                <ol class="text-xs text-slate-400 space-y-2 list-decimal list-inside pl-1 leading-relaxed">
+                    <li>在右側虛線區域中<span class="text-indigo-400 font-semibold">拖入檔案</span>，或點擊中央上傳。</li>
+                    <li>使用神奇畫筆或矩形框選工具，將畫面中的浮水印或指標塗抹為<span class="text-rose-500 font-semibold">紅色</span>。</li>
+                    <li>點擊 <span class="text-indigo-400 font-semibold">開始無痕修復</span> 啟動像素級 AI 補貼。</li>
+                    <li>完成後，點擊右下角的下載按鈕保存成果！</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- 右側畫布/工作區 -->
+        <section class="lg:col-span-8 flex flex-col space-y-6">
+            
+            <!-- 工作台容器 -->
+            <div class="bg-slate-900 rounded-2xl border border-slate-800 p-4 md:p-6 flex flex-col flex-1 shadow-xl relative min-h-[500px]">
+                
+                <!-- 工作台狀態條 -->
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                    <div class="flex items-center space-x-2 text-xs text-slate-400">
+                        <span class="px-2 py-1 bg-slate-800 rounded font-mono text-[10px]" id="status-type">IMAGE</span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-600" id="status-dot"></span>
+                        <span id="status-text">請拖入檔案或載入測試範例...</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button id="btn-zoom-in" onclick="zoomCanvas(1.1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700/50 flex items-center justify-center text-slate-300 transition-all text-xs" title="放大">
+                            <i class="fa-solid fa-magnifying-glass-plus"></i>
+                        </button>
+                        <button id="btn-zoom-out" onclick="zoomCanvas(0.9)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700/50 flex items-center justify-center text-slate-300 transition-all text-xs" title="縮小">
+                            <i class="fa-solid fa-magnifying-glass-minus"></i>
+                        </button>
+                        <button id="btn-reset-zoom" onclick="resetZoom()" class="px-2.5 h-8 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700/50 flex items-center justify-center text-slate-300 transition-all text-xs font-semibold" title="重置大小">
+                            100%
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 核心工作與全螢幕拖曳區域 -->
+                <div class="flex-1 flex items-center justify-center bg-slate-950 rounded-xl overflow-hidden relative border border-slate-850 p-2 select-none min-h-[380px]" id="canvas-container">
+                    
+                    <!-- 初始超巨大、直覺式的拖曳上傳空間 -->
+                    <div id="empty-state" onclick="triggerFileInput()" class="absolute inset-4 border-2 border-dashed border-slate-800 hover:border-indigo-500 bg-slate-900/20 hover:bg-slate-900/40 rounded-xl flex flex-col items-center justify-center text-center p-8 cursor-pointer transition-all duration-300 group z-20">
+                        <input type="file" id="file-input" class="hidden" accept="image/*">
+                        
+                        <div class="w-20 h-20 rounded-3xl bg-slate-900 border border-slate-800 group-hover:border-indigo-500/50 flex items-center justify-center mb-6 text-slate-400 group-hover:text-indigo-400 shadow-2xl transition-all duration-300 transform group-hover:scale-110">
+                            <i id="main-upload-icon" class="fa-solid fa-cloud-arrow-up text-3xl"></i>
+                        </div>
+                        
+                        <div class="space-y-2 max-w-md">
+                            <p class="text-base font-bold text-slate-200 group-hover:text-white transition-colors">將您想清除的圖片或影片拖曳至此</p>
+                            <p class="text-xs text-indigo-400 font-medium">或點擊此處手動瀏覽您的電腦檔案</p>
+                            <p id="main-upload-hint" class="text-xs text-slate-500 pt-3 border-t border-slate-900 mt-4 leading-relaxed">
+                                圖片支援: PNG, JPG, WEBP (最大 10MB)<br>
+                                影片支援: MP4, WEBM (最大 50MB)
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 隱形但可正常渲染的視訊容器，防止 Safari 彈出原生播放器或黑畫面 -->
+                    <div class="absolute w-[1px] h-[1px] overflow-hidden opacity-0 pointer-events-none -left-[9999px] -top-[9999px]">
+                        <video id="source-video" loop playsinline webkit-playsinline disablePictureInPicture="true" controlslist="nodownload nofullscreen noremoteplayback" crossOrigin="anonymous"></video>
+                    </div>
+
+                    <!-- 繪圖視窗視角縮放層 -->
+                    <div id="viewport" class="relative transition-transform duration-100 ease-out origin-center flex items-center justify-center hidden">
+                        <!-- 基礎圖片層 / 影片渲染層 -->
+                        <canvas id="main-canvas" class="shadow-2xl max-w-full max-h-[60vh] object-contain rounded-lg"></canvas>
+                        <!-- 覆蓋半透明紅色筆刷遮罩層 -->
+                        <canvas id="mask-canvas" class="absolute top-0 left-0 max-w-full max-h-[60vh] object-contain rounded-lg opacity-60 mix-blend-screen pointer-events-none"></canvas>
+                        <!-- 操作互動層 -->
+                        <canvas id="interaction-canvas" class="absolute top-0 left-0 max-w-full max-h-[60vh] object-contain rounded-lg cursor-crosshair"></canvas>
+                    </div>
+
+                    <!-- 渲染/處理中遮罩 -->
+                    <div id="processing-overlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-4 hidden z-40 transition-all">
+                        <div class="relative w-16 h-16">
+                            <div class="absolute inset-0 border-4 border-indigo-500/20 rounded-full"></div>
+                            <div class="absolute inset-0 border-4 border-t-indigo-500 rounded-full animate-spin"></div>
+                        </div>
+                        <div class="text-center space-y-1">
+                            <p id="process-title" class="text-sm font-bold text-slate-200">正在擦除頑固浮水印...</p>
+                            <p id="process-subtitle" class="text-[11px] text-indigo-400 font-mono">第 0 / 150 幀 (0%)</p>
+                        </div>
+                        <div class="w-48 bg-slate-800 h-1 rounded-full overflow-hidden">
+                            <div id="process-bar" class="bg-gradient-to-r from-indigo-500 to-purple-500 h-full w-0 transition-all duration-150"></div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 底部導出與播放面板 -->
+                <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-slate-800">
+                    
+                    <!-- 影片播放控制列 -->
+                    <div id="video-controls" class="flex items-center space-x-3 w-full sm:w-auto opacity-40 pointer-events-none transition-all">
+                        <button id="btn-video-play" onclick="toggleVideoPlay()" class="w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center transition-all shadow-md shadow-indigo-600/10">
+                            <i class="fa-solid fa-play ml-0.5"></i>
+                        </button>
+                        <!-- 喇叭音源切換按鈕 -->
+                        <button id="btn-video-volume" onclick="toggleVideoVolume()" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-750 text-slate-300 flex items-center justify-center transition-all shadow-md border border-slate-700/50" title="靜音/取消靜音">
+                            <i class="fa-solid fa-volume-high text-emerald-400"></i>
+                        </button>
+                        <div class="text-xs font-mono text-slate-400 pl-2">
+                            <span id="video-time-cur">00:00</span> / <span id="video-time-total">00:00</span>
+                        </div>
+                    </div>
+
+                    <!-- 匯出下載按鈕 -->
+                    <div class="flex items-center space-x-2 w-full sm:w-auto justify-end">
+                        <button id="btn-download" onclick="downloadResult()" disabled class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold rounded-xl transition-all text-xs flex items-center space-x-2 shadow-lg shadow-emerald-600/0 disabled:shadow-none hover:shadow-emerald-500/20 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-download"></i>
+                            <span id="download-btn-text">導出並下載無痕檔案</span>
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 自定義 Modal 訊息通知視窗 -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full mx-4 p-6 shadow-2xl space-y-4 transform scale-95 transition-transform duration-300" id="modal-box">
+            <div class="flex items-center space-x-3 text-indigo-400" id="modal-icon-container">
+                <i class="fa-solid fa-circle-info text-2xl" id="modal-icon"></i>
+                <h4 class="font-bold text-slate-100" id="modal-title">提示訊息</h4>
+            </div>
+            <p class="text-sm text-slate-400 leading-relaxed" id="modal-message">這裡顯示具體的提示內容。</p>
+            <div class="flex justify-end pt-2">
+                <button onclick="hideModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition-all shadow-md shadow-indigo-600/10">
+                    確定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 頁腳 -->
+    <footer class="border-t border-slate-900 bg-slate-950/50 py-4 px-6 text-center text-xs text-slate-600">
+        <p>© 2026 EraserFlow AI. 基於 Client-Side Inpainting 邊緣自適應像素重建技術架構。</p>
+    </footer>
+
+    <script>
+        // ------------------ 全域狀態與變數 ------------------
+        let currentMode = 'image'; // 'image' | 'video'
+        let currentTool = 'brush'; // 'brush' | 'rect'
+        let fileLoaded = false;
+        let isProcessing = false;
+        
+        // 畫布相關
+        const mainCanvas = document.getElementById('main-canvas');
+        const maskCanvas = document.getElementById('mask-canvas');
+        const interCanvas = document.getElementById('interaction-canvas');
+        
+        const mainCtx = mainCanvas.getContext('2d', { willReadFrequently: true });
+        const mainMaskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+        const interCtx = interCanvas.getContext('2d');
+
+        // 縮放設定
+        let zoomLevel = 1.0;
+        
+        // 畫筆控制
+        let isDrawing = false;
+        let brushSize = 25;
+        let lastX = 0;
+        let lastY = 0;
+        let rectStartX = 0;
+        let rectStartY = 0;
+
+        // 媒體素材源
+        let uploadedImage = null; // Image 物件
+        const sourceVideo = document.getElementById('source-video');
+        let videoFrameTimer = null;
+        let processedVideoBlobUrl = null;
+        let processedImageBlobUrl = null;
+
+        // 測試範例運行中指示
+        let isDemoLoaded = false;
+
+        // Web Audio API 實體全域節點
+        let audioCtx = null;
+        let audioSource = null;
+        let audioDestination = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupDragAndDrop();
+            setupCanvasEvents();
+            setupFileInput();
+            updateBrushSize(25);
+            checkFormatSupport();
+            
+            // 監聽使用者手動切換格式
+            document.getElementById('export-format').addEventListener('change', () => {
+                document.getElementById('export-format').dataset.userChanged = "true";
+            });
+        });
+
+        // 顯示通知訊息 Modal (優化安全重寫機制，保護 DOM 節點與 ID)
+        function showModal(title, msg, type = 'info') {
+            const modal = document.getElementById('custom-modal');
+            const box = document.getElementById('modal-box');
+            const titleEl = document.getElementById('modal-title');
+            const msgEl = document.getElementById('modal-message');
+            const iconContainer = document.getElementById('modal-icon-container');
+            const iconEl = document.getElementById('modal-icon');
+
+            if (!modal || !titleEl || !msgEl || !iconContainer || !iconEl) return;
+
+            titleEl.innerText = title;
+            msgEl.innerText = msg;
+
+            // 重置圖示樣式與容器類別
+            iconContainer.className = "flex items-center space-x-3";
+            iconEl.className = "fa-solid text-2xl";
+
+            if (type === 'success') {
+                iconContainer.classList.add("text-emerald-400");
+                iconEl.classList.add("fa-circle-check");
+            } else if (type === 'error') {
+                iconContainer.classList.add("text-rose-400");
+                iconEl.classList.add("fa-circle-exclamation");
+            } else {
+                iconContainer.classList.add("text-indigo-400");
+                iconEl.classList.add("fa-circle-info");
+            }
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.add('opacity-100');
+                if (box) {
+                    box.classList.remove('scale-95');
+                    box.classList.add('scale-100');
+                }
+            }, 10);
+        }
+
+        function hideModal() {
+            const modal = document.getElementById('custom-modal');
+            const box = document.getElementById('modal-box');
+            modal.classList.remove('opacity-100');
+            if (box) {
+                box.classList.remove('scale-100');
+                box.classList.add('scale-95');
+            }
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // 模式切換 (圖片/影片)
+        function switchTab(mode) {
+            if (isProcessing) return;
+            currentMode = mode;
+            
+            const tabImg = document.getElementById('tab-image');
+            const tabVid = document.getElementById('tab-video');
+            const fileInput = document.getElementById('file-input');
+            const uploadIcon = document.getElementById('main-upload-icon');
+            const uploadHint = document.getElementById('main-upload-hint');
+            const videoControls = document.getElementById('video-controls');
+            const formatContainer = document.getElementById('export-format-container');
+
+            // 重置
+            resetWorkstation();
+
+            if (mode === 'image') {
+                tabImg.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-lg shadow-indigo-600/10";
+                tabVid.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center justify-center space-x-2 text-slate-400 hover:text-slate-200";
+                fileInput.accept = "image/*";
+                uploadHint.innerHTML = "圖片支援: PNG, JPG, WEBP (最大 10MB)<br>影片支援: MP4, WEBM (最大 50MB)";
+                uploadIcon.className = "fa-solid fa-cloud-arrow-up text-3xl";
+                videoControls.classList.add('opacity-40', 'pointer-events-none');
+                formatContainer.classList.add('hidden');
+                document.getElementById('status-type').innerText = "IMAGE";
+            } else {
+                tabVid.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-lg shadow-indigo-600/10";
+                tabImg.className = "flex-1 py-3 text-sm font-semibold rounded-lg transition-all duration-300 flex items-center justify-center space-x-2 text-slate-400 hover:text-slate-200";
+                fileInput.accept = "video/*";
+                uploadHint.innerHTML = "圖片支援: PNG, JPG, WEBP (最大 10MB)<br>影片支援: MP4, WEBM (最大 50MB)";
+                uploadIcon.className = "fa-solid fa-file-video text-3xl";
+                videoControls.classList.remove('opacity-40', 'pointer-events-none');
+                formatContainer.classList.remove('hidden');
+                document.getElementById('status-type').innerText = "VIDEO";
+                checkFormatSupport();
+            }
+        }
+
+        // 設定工具 (畫筆/矩形)
+        function setTool(tool) {
+            currentTool = tool;
+            const tBrush = document.getElementById('tool-brush');
+            const tRect = document.getElementById('tool-rect');
+            const brushSizeContainer = document.getElementById('brush-size-container');
+
+            if (tool === 'brush') {
+                tBrush.className = "py-2.5 text-xs font-bold rounded-lg border flex items-center justify-center space-x-2 transition-all bg-indigo-500/10 border-indigo-500 text-indigo-300";
+                tRect.className = "py-2.5 text-xs font-bold rounded-lg border flex items-center justify-center space-x-2 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+                brushSizeContainer.classList.remove('hidden');
+            } else {
+                tRect.className = "py-2.5 text-xs font-bold rounded-lg border flex items-center justify-center space-x-2 transition-all bg-indigo-500/10 border-indigo-500 text-indigo-300";
+                tBrush.className = "py-2.5 text-xs font-bold rounded-lg border flex items-center justify-center space-x-2 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+                brushSizeContainer.classList.add('hidden');
+            }
+        }
+
+        function updateBrushSize(val) {
+            brushSize = parseInt(val);
+            document.getElementById('brush-size-val').innerText = `${val} px`;
+        }
+
+        // 縮放功能
+        function zoomCanvas(factor) {
+            if (!fileLoaded) return;
+            zoomLevel *= factor;
+            zoomLevel = Math.max(0.2, Math.min(4.0, zoomLevel));
+            applyZoom();
+        }
+
+        function resetZoom() {
+            if (!fileLoaded) return;
+            zoomLevel = 1.0;
+            applyZoom();
+        }
+
+        function applyZoom() {
+            const viewport = document.getElementById('viewport');
+            viewport.style.transform = `scale(${zoomLevel})`;
+            document.getElementById('btn-reset-zoom').innerText = `${Math.round(zoomLevel * 100)}%`;
+        }
+
+        // ------------------ 檔案上傳與全螢幕拖曳 ------------------
+        function triggerFileInput() {
+            if (isProcessing) return;
+            document.getElementById('file-input').click();
+        }
+
+        function setupDragAndDrop() {
+            const emptyState = document.getElementById('empty-state');
+
+            window.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                if (!fileLoaded) emptyState.classList.add('drag-over-active');
+            });
+
+            window.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+
+            window.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                if (e.clientX === 0 && e.clientY === 0) {
+                    emptyState.classList.remove('drag-over-active');
+                }
+            });
+
+            window.addEventListener('drop', (e) => {
+                e.preventDefault();
+                emptyState.classList.remove('drag-over-active');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    const firstFile = files[0];
+                    if (firstFile.type.startsWith('video/')) {
+                        switchTab('video');
+                        handleFile(firstFile);
+                    } else if (firstFile.type.startsWith('image/')) {
+                        switchTab('image');
+                        handleFile(firstFile);
+                    } else {
+                        showModal('檔案類型錯誤', '請上傳正確的圖片或影片檔案！', 'error');
+                    }
+                }
+            });
+        }
+
+        function setupFileInput() {
+            const fileInput = document.getElementById('file-input');
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFile(e.target.files[0]);
+                }
+            });
+        }
+
+        // ------------------ 聲音控制與播放器音量切換 ------------------
+        function toggleVideoVolume() {
+            if (!fileLoaded || currentMode !== 'video') return;
+            sourceVideo.muted = !sourceVideo.muted;
+            updateVolumeUI();
+        }
+
+        function updateVolumeUI() {
+            const btn = document.getElementById('btn-video-volume');
+            if (sourceVideo.muted) {
+                btn.innerHTML = `<i class="fa-solid fa-volume-xmark text-rose-400"></i>`;
+            } else {
+                btn.innerHTML = `<i class="fa-solid fa-volume-high text-emerald-400"></i>`;
+            }
+        }
+
+        function clearMask() {
+            mainMaskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+            interCtx.clearRect(0, 0, interCanvas.width, interCanvas.height);
+        }
+
+        // ------------------ 影片播放器核心邏輯 ------------------
+        function toggleVideoPlay() {
+            if (!fileLoaded || currentMode !== 'video' || isProcessing) return;
+            
+            const btn = document.getElementById('btn-video-play');
+            if (sourceVideo.paused) {
+                const playPromise = sourceVideo.play();
+                if (playPromise !== undefined) {
+                    playPromise.catch(error => {
+                        console.info("播放要求被暫時阻止或需手動點擊觸發:", error);
+                    });
+                }
+                btn.innerHTML = `<i class="fa-solid fa-pause"></i>`;
+                updateVideoFrameLoop();
+            } else {
+                sourceVideo.pause();
+                btn.innerHTML = `<i class="fa-solid fa-play ml-0.5"></i>`;
+                if (videoFrameTimer) cancelAnimationFrame(videoFrameTimer);
+            }
+        }
+
+        function updateVideoFrameLoop() {
+            if (sourceVideo.paused || sourceVideo.ended) return;
+            
+            mainCtx.drawImage(sourceVideo, 0, 0, mainCanvas.width, mainCanvas.height);
+            updateVideoDuration();
+
+            videoFrameTimer = requestAnimationFrame(updateVideoFrameLoop);
+        }
+
+        function updateVideoDuration() {
+            const curTime = formatTime(sourceVideo.currentTime);
+            const duration = formatTime(sourceVideo.duration || 0);
+            document.getElementById('video-time-cur').innerText = curTime;
+            document.getElementById('video-time-total').innerText = duration;
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = Math.floor(sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // 智慧相容性編碼器組合格式檢測
+        function getSupportedMimeType(preferredFormat) {
+            const types = preferredFormat === 'mp4' ? [
+                'video/mp4;codecs=avc1,mp4a.40.2',
+                'video/mp4;codecs=h264,mp3',
+                'video/mp4'
+            ] : [
+                'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus',
+                'video/webm;codecs=h264,opus',
+                'video/webm'
+            ];
+            
+            for (const type of types) {
+                try {
+                    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) {
+                        return type;
+                    }
+                } catch (e) {}
+            }
+            return '';
+        }
+
+        function checkFormatSupport() {
+            const hint = document.getElementById('format-support-hint');
+            const select = document.getElementById('export-format');
+            if (!hint || !select) return;
+
+            const mp4Supported = getSupportedMimeType('mp4') !== '';
+            
+            if (mp4Supported) {
+                hint.innerHTML = "<span class='text-emerald-400'><i class='fa-solid fa-circle-check'></i> 支援 H.264 + AAC (MP4) 高級影音串流壓製！</span>";
+                if (!select.dataset.userChanged) {
+                    select.value = "mp4";
+                }
+            } else {
+                hint.innerHTML = "<span class='text-amber-500'><i class='fa-solid fa-circle-exclamation'></i> 瀏覽器不支援本機 MP4 音頻混合，自動設為 WebM (Opus 聲軌規格)</span>";
+                const mp4Option = select.querySelector('option[value="mp4"]');
+                if (mp4Option) {
+                    mp4Option.disabled = true;
+                    mp4Option.innerText = "MP4 格式 (您的瀏覽器不支援影音壓製)";
+                }
+                select.value = "webm";
+            }
+        }
+
+        // ------------------ 穩定音軌擷取（Web Audio API 安全容錯與重複運行重組機制） ------------------
+        function getAudioTrackFromVideo(videoElement) {
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return null;
+
+                if (!audioCtx) {
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                
+                if (!audioSource) {
+                    audioSource = audioCtx.createMediaElementSource(videoElement);
+                    audioSource.connect(audioCtx.destination); 
+                }
+                
+                if (audioDestination) {
+                    try {
+                        audioSource.disconnect(audioDestination);
+                    } catch(e) {}
+                }
+                
+                audioDestination = audioCtx.createMediaStreamDestination();
+                audioSource.connect(audioDestination);
+                
+                const tracks = audioDestination.stream.getAudioTracks();
+                return tracks.length > 0 ? tracks[0] : null;
+            } catch (e) {
+                console.warn("Web Audio API 擷取失敗，改用備用相容性降級線路:", e);
+                try {
+                    const stream = videoElement.captureStream ? videoElement.captureStream() : (videoElement.mozCaptureStream ? videoElement.mozCaptureStream() : null);
+                    return stream && stream.getAudioTracks().length > 0 ? stream.getAudioTracks()[0] : null;
+                } catch (err) {
+                    return null;
+                }
+            }
+        }
+
+        // ------------------ 局部雙邊引導與微紋理合成無痕 Inpainting 演算法 (徹底修正模糊) ------------------
+        function runInpaintingOnCanvas(imgCtx, mskCtx, width, height, radius) {
+            try {
+                if (width <= 0 || height <= 0) return false;
+
+                const mskDataFull = mskCtx.getImageData(0, 0, width, height);
+                const maskFull = mskDataFull.data;
+
+                let minX = width, minY = height, maxX = 0, maxY = 0;
+                let hasMask = false;
+
+                for (let y = 0; y < height; y++) {
+                    const rowOffset = y * width;
+                    for (let x = 0; x < width; x++) {
+                        const idx = (rowOffset + x) * 4;
+                        if (maskFull[idx] > 100 && maskFull[idx+3] > 100) {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                            hasMask = true;
+                        }
+                    }
+                }
+
+                if (!hasMask) return false;
+
+                // 稍微向外擴大邊界以確保邊緣紋理完整
+                minX = Math.max(0, minX - 6);
+                minY = Math.max(0, minY - 6);
+                maxX = Math.min(width - 1, maxX + 6);
+                maxY = Math.min(height - 1, maxY + 6);
+
+                const boxWidth = maxX - minX + 1;
+                const boxHeight = maxY - minY + 1;
+
+                if (boxWidth <= 0 || boxHeight <= 0) return false;
+
+                const imgData = imgCtx.getImageData(minX, minY, boxWidth, boxHeight);
+                const mskData = mskCtx.getImageData(minX, minY, boxWidth, boxHeight);
+
+                const pixels = imgData.data; 
+                const mask = mskData.data;   
+
+                const status = new Uint8Array(boxWidth * boxHeight);
+                let pixelsToProcess = 0;
+
+                for (let y = 0; y < boxHeight; y++) {
+                    const rowOffset = y * boxWidth;
+                    for (let x = 0; x < boxWidth; x++) {
+                        const localIdx = rowOffset + x;
+                        const pixelIdx = localIdx * 4;
+                        if (mask[pixelIdx] > 100 && mask[pixelIdx+3] > 100) {
+                            status[localIdx] = 1; // 待修補
+                            pixelsToProcess++;
+                        } else {
+                            status[localIdx] = 0; // 完好像素
+                        }
+                    }
+                }
+
+                if (pixelsToProcess === 0) return false;
+
+                // 【微紋理合成核心】：計算周圍良好像素的噪點與微顆粒標準差 (Standard Deviation)
+                let sumIntensity = 0;
+                let sumSqIntensity = 0;
+                let countIntensity = 0;
+                
+                // 取樣周邊的背景完好像素
+                for (let i = 0; i < status.length; i += 5) {
+                    if (status[i] === 0) {
+                        const pixelIdx = i * 4;
+                        const r = pixels[pixelIdx];
+                        const g = pixels[pixelIdx+1];
+                        const b = pixels[pixelIdx+2];
+                        const intensity = 0.299 * r + 0.587 * g + 0.114 * b;
+                        sumIntensity += intensity;
+                        sumSqIntensity += intensity * intensity;
+                        countIntensity++;
+                    }
+                }
+                
+                let stdDev = 0;
+                if (countIntensity > 1) {
+                    const mean = sumIntensity / countIntensity;
+                    const variance = (sumSqIntensity / countIntensity) - (mean * mean);
+                    stdDev = Math.sqrt(Math.max(0, variance));
+                }
+                // 將噪點標準差限制在合理範圍（防止噪點過大）
+                stdDev = Math.min(12, stdDev);
+
+                const workingPixels = new Uint8ClampedArray(pixels);
+                let done = false;
+                let pass = 0;
+                const maxPasses = Math.max(boxWidth, boxHeight);
+
+                while (!done && pass < maxPasses && pixelsToProcess > 0) {
+                    done = true;
+                    const nextStatus = new Uint8Array(status);
+                    let processedInThisPass = 0;
+
+                    for (let y = 0; y < boxHeight; y++) {
+                        const rowOffset = y * boxWidth;
+                        for (let x = 0; x < boxWidth; x++) {
+                            const localIdx = rowOffset + x;
+
+                            if (status[localIdx] === 1) { 
+                                // 【雙邊自適應】：先尋找該像素最鄰近（1-px 範圍內）已驗證的引導色彩
+                                let localGuideR = 0, localGuideG = 0, localGuideB = 0;
+                                let localGuideCount = 0;
+
+                                for (let dy = -1; dy <= 1; dy++) {
+                                    const ny = y + dy;
+                                    if (ny < 0 || ny >= boxHeight) continue;
+                                    const nRowOffset = ny * boxWidth;
+                                    for (let dx = -1; dx <= 1; dx++) {
+                                        const nx = x + dx;
+                                        if (nx < 0 || nx >= boxWidth) continue;
+                                        const neighborLocalIdx = nRowOffset + nx;
+                                        if (status[neighborLocalIdx] === 0 || status[neighborLocalIdx] === 2) {
+                                            const nPixelIdx = neighborLocalIdx * 4;
+                                            localGuideR += pixels[nPixelIdx];
+                                            localGuideG += pixels[nPixelIdx+1];
+                                            localGuideB += pixels[nPixelIdx+2];
+                                            localGuideCount++;
+                                        }
+                                    }
+                                }
+
+                                if (localGuideCount > 0) {
+                                    const guideR = localGuideR / localGuideCount;
+                                    const guideG = localGuideG / localGuideCount;
+                                    const guideB = localGuideB / localGuideCount;
+
+                                    // 計算半徑範圍內的雙邊加權
+                                    let rSum = 0, gSum = 0, bSum = 0, weightSum = 0;
+                                    const r = radius;
+
+                                    for (let dy = -r; dy <= r; dy++) {
+                                        const ny = y + dy;
+                                        if (ny < 0 || ny >= boxHeight) continue;
+                                        const nRowOffset = ny * boxWidth;
+
+                                        for (let dx = -r; dx <= r; dx++) {
+                                            const nx = x + dx;
+                                            if (nx < 0 || nx >= boxWidth) continue;
+
+                                            const neighborLocalIdx = nRowOffset + nx;
+                                            const neighborStatus = status[neighborLocalIdx];
+
+                                            if (neighborStatus === 0 || neighborStatus === 2) {
+                                                const dist = Math.sqrt(dx*dx + dy*dy) || 0.1;
+                                                const spatialWeight = 1.0 / dist;
+
+                                                const nPixelIdx = neighborLocalIdx * 4;
+                                                const nr = pixels[nPixelIdx];
+                                                const ng = pixels[nPixelIdx+1];
+                                                const nb = pixels[nPixelIdx+2];
+
+                                                // 雙邊色彩相似度權重（Bilateral Range Weight），防止跨邊緣色彩暈染
+                                                const colorDiff = Math.abs(nr - guideR) + Math.abs(ng - guideG) + Math.abs(nb - guideB);
+                                                const rangeWeight = Math.exp(-colorDiff / 45.0); // 顏色標準差常數為 45
+
+                                                const combinedWeight = spatialWeight * rangeWeight;
+
+                                                rSum += nr * combinedWeight;
+                                                gSum += ng * combinedWeight;
+                                                bSum += nb * combinedWeight;
+                                                weightSum += combinedWeight;
+                                            }
+                                        }
+                                    }
+
+                                    if (weightSum > 0) {
+                                        const pixelIdx = localIdx * 4;
+                                        // 合成自適應微噪點（Film Grain），打破抹平與模糊感
+                                        const noise = (Math.random() - 0.5) * stdDev * 0.35; // 35% 周邊噪點質感
+
+                                        workingPixels[pixelIdx] = Math.max(0, Math.min(255, Math.round(rSum / weightSum + noise)));
+                                        workingPixels[pixelIdx+1] = Math.max(0, Math.min(255, Math.round(gSum / weightSum + noise)));
+                                        workingPixels[pixelIdx+2] = Math.max(0, Math.min(255, Math.round(bSum / weightSum + noise)));
+                                        workingPixels[pixelIdx+3] = 255;
+
+                                        nextStatus[localIdx] = 2; // 標記為此輪暫時填補完成
+                                        processedInThisPass++;
+                                        done = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (processedInThisPass === 0) break;
+
+                    pixels.set(workingPixels);
+                    status.set(nextStatus);
+                    pixelsToProcess -= processedInThisPass;
+                    pass++;
+                }
+
+                imgCtx.putImageData(imgData, minX, minY);
+                return true;
+            } catch (err) {
+                console.error("無痕修復演算崩潰，已捕獲以保護安全運行:", err);
+                return false;
+            }
+        }
+
+        // 圖片去水印流程
+        function processImageInpaint() {
+            if (maskCanvas.width === 0 || maskCanvas.height === 0) {
+                showModal("載入錯誤", "未偵測到有效的畫布尺寸，請重新載入您的圖片！", "error");
+                return;
+            }
+
+            const radius = parseInt(document.getElementById('param-radius').value);
+            showProcessing(true, "AI 像素級邊緣重建中...", "正在融合周圍環境光影與細緻紋理...", 50);
+
+            setTimeout(() => {
+                const success = runInpaintingOnCanvas(mainCtx, maskCanvas, mainCanvas.width, mainCanvas.height, radius);
+                showProcessing(false);
+
+                if (success) {
+                    clearMask();
+                    mainCanvas.toBlob((blob) => {
+                        if (processedImageBlobUrl) URL.revokeObjectURL(processedImageBlobUrl);
+                        processedImageBlobUrl = URL.createObjectURL(blob);
+                        
+                        document.getElementById('btn-download').disabled = false;
+                        document.getElementById('status-text').innerText = "圖片浮水印無痕擦除成功！已保留細微顆粒質感。";
+                        showModal("擦除成功！", "浮水印與游標已完全擦除，微紋理顆粒已自動對齊背景。", "success");
+                    }, 'image/png');
+                } else {
+                    showModal("未偵測到標記區", "請先使用畫筆或矩形工具，在要擦除的浮水印上方塗抹（呈現紅色）！", "info");
+                }
+            }, 100);
+        }
+
+        // 影片去水印流程 (完美影音同步重組錄製)
+        function processVideoInpaint() {
+            if (maskCanvas.width === 0 || maskCanvas.height === 0) {
+                showModal("載入錯誤", "未偵測到有效的畫布尺寸，請重新載入您的影片！", "error");
+                return;
+            }
+            if (sourceVideo.duration === 0 || isNaN(sourceVideo.duration)) {
+                showModal("操作無效", "未偵測到有效的影片檔案！", "error");
+                return;
+            }
+
+            let maskActive = false;
+            const testData = mainMaskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data;
+            for (let i = 3; i < testData.length; i += 4) {
+                if (testData[i] > 100) {
+                    maskActive = true;
+                    break;
+                }
+            }
+
+            if (!maskActive) {
+                showModal("無遮罩標記", "請先使用神奇畫筆或矩形，圈選影片中『固定位置』的浮水印！", "info");
+                return;
+            }
+
+            if (typeof MediaRecorder === 'undefined') {
+                showModal("瀏覽器不支援", "您的瀏覽器不支援 HTML5 影片錄製。建議在 Chrome 或 Edge 中運行！", "error");
+                return;
+            }
+
+            sourceVideo.pause();
+            document.getElementById('btn-video-play').innerHTML = `<i class="fa-solid fa-play ml-0.5"></i>`;
+            
+            // 壓製時強制關閉 loop，確保可以播完停止
+            sourceVideo.loop = false;
+            sourceVideo.currentTime = 0;
+
+            const radius = parseInt(document.getElementById('param-radius').value);
+
+            // 1. 取得帶有聲學編碼規格的 mimeType (保證影音相容)
+            const chosenFormat = document.getElementById('export-format').value;
+            const mimeType = getSupportedMimeType(chosenFormat);
+            let fileExt = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+            // 2. 擷取影片播放時的原始音軌
+            sourceVideo.muted = false;
+            if (sourceVideo.volume === 0) sourceVideo.volume = 1.0;
+            updateVolumeUI();
+
+            const audioTrack = getAudioTrackFromVideo(sourceVideo);
+
+            // 3. 建立 30fps 的影像串流
+            const captureFn = mainCanvas.captureStream || mainCanvas.mozCaptureStream;
+            if (!captureFn) {
+                showModal("瀏覽器不支援", "您的瀏覽器不支援畫布影像流捕捉，無法錄製影片！", "error");
+                return;
+            }
+            const canvasStream = captureFn.call(mainCanvas, 30);
+            
+            // 4. 融合影音
+            const combinedStream = new MediaStream();
+            canvasStream.getVideoTracks().forEach(track => combinedStream.addTrack(track));
+            
+            if (audioTrack) {
+                combinedStream.addTrack(audioTrack);
+                console.log("影音混合成功，已鎖定音軌編碼！");
+            } else {
+                console.warn("未偵測到影片內含音軌或擷取被阻擋，將無聲錄製");
+            }
+
+            // 5. 實體化錄影組件
+            let recorder;
+            try {
+                recorder = new MediaRecorder(combinedStream, { mimeType: mimeType });
+            } catch (err) {
+                console.warn("無法使用指定複合編解碼器錄製，採用預設降級配置:", err);
+                try {
+                    recorder = new MediaRecorder(combinedStream);
+                    fileExt = (recorder.mimeType && recorder.mimeType.includes('mp4')) ? 'mp4' : 'webm';
+                } catch (e2) {
+                    showModal("影片錄製失敗", "未能初始化影片錄製編碼器，請嘗試使用 WebM 格式輸出。", "error");
+                    return;
+                }
+            }
+
+            const chunks = [];
+            recorder.ondataavailable = (e) => {
+                if (e.data.size > 0) chunks.push(e.data);
+            };
+
+            recorder.onstop = () => {
+                if (processedVideoBlobUrl) URL.revokeObjectURL(processedVideoBlobUrl);
+                const blob = new Blob(chunks, { type: recorder.mimeType || ('video/' + fileExt) });
+                processedVideoBlobUrl = URL.createObjectURL(blob);
+                
+                showProcessing(false);
+                document.getElementById('btn-download').disabled = false;
+                document.getElementById('download-btn-text').innerText = `下載修復後的影片 (.${fileExt})`;
+                document.getElementById('status-text').innerText = `影片已全部同步重組錄製，輸出為帶有原音的 ${fileExt.toUpperCase()} 格式。`;
+                
+                sourceVideo.src = processedVideoBlobUrl;
+                sourceVideo.load();
+                sourceVideo.onloadedmetadata = () => {
+                    sourceVideo.currentTime = 0;
+                    document.getElementById('btn-video-play').innerHTML = `<i class="fa-solid fa-play ml-0.5"></i>`;
+                };
+                
+                showModal("影片修復大功告成！", `已成功生成帶有聲音的無浮水印影片 (${fileExt.toUpperCase()} 格式)，點擊右下角下載按鈕保存。`, "success");
+            };
+
+            // 備份使用者標繪的遮罩圖像
+            const maskImageBackup = document.createElement('canvas');
+            maskImageBackup.width = maskCanvas.width;
+            maskImageBackup.height = maskCanvas.height;
+            const backupCtx = maskImageBackup.getContext('2d');
+            backupCtx.drawImage(maskCanvas, 0, 0);
+
+            // 清空畫布上的紅色畫筆
+            clearMask();
+
+            showProcessing(true, "影片無痕影音同步修復中...", "正在引導畫面邊緣並微調噪點質感...", 0);
+
+            // 啟動錄影
+            recorder.start();
+            
+            // 開始即時同步播放與修復
+            const playPromise = sourceVideo.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(error => {
+                    console.info("播放要求被暫時阻止:", error);
+                });
+            }
+
+            function liveProcessFrame() {
+                // 雙重安全閥值
+                if (sourceVideo.paused || sourceVideo.ended || sourceVideo.currentTime >= sourceVideo.duration - 0.05) {
+                    if (recorder.state === 'recording') {
+                        recorder.stop();
+                    }
+                    if (videoFrameTimer) cancelAnimationFrame(videoFrameTimer);
+                    return;
+                }
+
+                // 1. 將目前影像格畫到主畫布
+                mainCtx.drawImage(sourceVideo, 0, 0, mainCanvas.width, mainCanvas.height);
+
+                // 2. 套用 AI 邊緣引導與噪點融合修復演算法
+                runInpaintingOnCanvas(mainCtx, backupCtx, mainCanvas.width, mainCanvas.height, radius);
+
+                // 3. 更新即時進度
+                const percent = Math.min(99, Math.round((sourceVideo.currentTime / sourceVideo.duration) * 100));
+                updateProcessingProgress(percent, `影音同步重組壓製中: ${percent}%`);
+
+                // 4. 遞迴下一格
+                videoFrameTimer = requestAnimationFrame(liveProcessFrame);
+            }
+
+            // 啟動即時渲染迴圈
+            videoFrameTimer = requestAnimationFrame(liveProcessFrame);
+
+            // 如果影片播放完畢，強制結束錄製
+            sourceVideo.onended = () => {
+                if (recorder && recorder.state === 'recording') {
+                    recorder.stop();
+                }
+            };
+        }
+
+        // ------------------ 核心控制與導出函式 ------------------
+        function processInpaint() {
+            if (!fileLoaded || isProcessing) return;
+            if (currentMode === 'image') {
+                processImageInpaint();
+            } else {
+                processVideoInpaint();
+            }
+        }
+
+        function showProcessing(show, title = "", subtitle = "", startPercent = 0) {
+            isProcessing = show;
+            const overlay = document.getElementById('processing-overlay');
+            const titleEl = document.getElementById('process-title');
+            const subEl = document.getElementById('process-subtitle');
+            const bar = document.getElementById('process-bar');
+
+            if (show) {
+                if (titleEl) titleEl.innerText = title;
+                if (subEl) subEl.innerText = subtitle;
+                if (bar) bar.style.width = `${startPercent}%`;
+                overlay.classList.remove('hidden');
+            } else {
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function updateProcessingProgress(percent, text) {
+            const subEl = document.getElementById('process-subtitle');
+            const bar = document.getElementById('process-bar');
+            if (subEl) subEl.innerText = text;
+            if (bar) bar.style.width = `${percent}%`;
+        }
+
+        function downloadResult() {
+            if (currentMode === 'image' && processedImageBlobUrl) {
+                const a = document.createElement('a');
+                a.href = processedImageBlobUrl;
+                a.download = 'no_watermark_image.png';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } else if (currentMode === 'video' && processedVideoBlobUrl) {
+                const a = document.createElement('a');
+                a.href = processedVideoBlobUrl;
+                
+                let ext = 'webm';
+                const btnText = document.getElementById('download-btn-text').innerText;
+                if (btnText.includes('.mp4')) {
+                    ext = 'mp4';
+                }
+                
+                a.download = `no_watermark_video.${ext}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        }
+
+        // ------------------ ⚡ 智慧範例生成系統 ------------------
+        function loadDemo() {
+            if (isProcessing) return;
+            isDemoLoaded = true;
+            resetWorkstation();
+
+            if (currentMode === 'image') {
+                loadDemoImage();
+            } else {
+                loadDemoVideo();
+            }
+        }
+
+        function loadDemoImage() {
+            const w = 800;
+            const h = 500;
+            initCanvasDimensions(w, h);
+
+            const skyGrad = mainCtx.createLinearGradient(0, 0, 0, h * 0.6);
+            skyGrad.addColorStop(0, '#0f172a');
+            skyGrad.addColorStop(0.5, '#1e1b4b');
+            skyGrad.addColorStop(1, '#6366f1');
+            mainCtx.fillStyle = skyGrad;
+            mainCtx.fillRect(0, 0, w, h);
+
+            mainCtx.beginPath();
+            mainCtx.arc(w * 0.5, h * 0.55, 120, 0, Math.PI * 2);
+            const sunGrad = mainCtx.createRadialGradient(w * 0.5, h * 0.55, 10, w * 0.5, h * 0.55, 120);
+            sunGrad.addColorStop(0, '#fef08a');
+            sunGrad.addColorStop(0.5, '#f97316');
+            sunGrad.addColorStop(1, 'transparent');
+            mainCtx.fillStyle = sunGrad;
+            mainCtx.fill();
+
+            drawMountain(mainCtx, w, h, 0.45, '#312e81');
+            drawMountain(mainCtx, w, h, 0.55, '#1e1b4b');
+            drawMountain(mainCtx, w, h, 0.68, '#0f172a');
+
+            mainCtx.save();
+            mainCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            mainCtx.font = 'bold 36px "Segoe UI", system-ui, sans-serif';
+            mainCtx.textAlign = 'center';
+            mainCtx.textBaseline = 'middle';
+            mainCtx.fillText("SHUTTER STOCK", w * 0.5, h * 0.35);
+            mainCtx.font = '16px "Segoe UI", sans-serif';
+            mainCtx.fillText("© 2026 COPYRIGHT RESERVED", w * 0.5, h * 0.42);
+            
+            drawMouseCursor(mainCtx, w * 0.3, h * 0.5);
+            mainCtx.restore();
+
+            unlockUI(true);
+            document.getElementById('status-text').innerText = "已載入範例圖片！請用滑鼠框選中央的『SHUTTER STOCK』大字或右側指標，然後點擊「開始無痕修復」。";
+            resetZoom();
+        }
+
+        function drawMountain(ctx, w, h, heightRatio, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.lineTo(0, h * heightRatio);
+            
+            for (let x = 0; x <= w; x += 40) {
+                const y = h * heightRatio + Math.sin(x * 0.015) * 20 + Math.cos(x * 0.005) * 10;
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawMouseCursor(ctx, x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 4;
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, 20);
+            ctx.lineTo(5, 15);
+            ctx.lineTo(11, 26);
+            ctx.lineTo(14, 24);
+            ctx.lineTo(8, 13);
+            ctx.lineTo(14, 13);
+            ctx.closePath();
+            
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function loadDemoVideo() {
+            showProcessing(true, "建立範例影片中...", "正在本機合成測試用 30fps 動態影片...", 0);
+
+            const tempCanvas = document.createElement('canvas');
+            const w = 640;
+            const h = 360;
+            tempCanvas.width = w;
+            tempCanvas.height = h;
+            const tCtx = tempCanvas.getContext('2d');
+            
+            const stream = tempCanvas.captureStream(30);
+            const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+            const chunks = [];
+
+            recorder.ondataavailable = e => chunks.push(e.data);
+            recorder.onstop = () => {
+                const blob = new Blob(chunks, { type: 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                
+                showProcessing(false);
+                setupVideo(url, "測試範例影片.mp4");
+                
+                setTimeout(() => {
+                    showModal("測試範例已合成！", "影片內含：\n1. 右上角固定透明度『DEMO LOGO』浮水印\n2. 中央一個隨機亂晃的滑鼠指標。\n\n請直接在『右上角浮水印區域』劃一個圈圈或拉矩形（將其蓋滿紅色），然後按『開始無痕修復』！", "info");
+                }, 400);
+            };
+
+            recorder.start();
+
+            let frame = 0;
+            const maxFrames = 120; // 4 秒 (30fps)
+            let ballX = 100, ballY = 180, dx = 6, dy = 4;
+
+            function renderDemoFrame() {
+                if (frame >= maxFrames) {
+                    recorder.stop();
+                    return;
+                }
+
+                const grad = tCtx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#090d16');
+                grad.addColorStop(1, '#111827');
+                tCtx.fillStyle = grad;
+                tCtx.fillRect(0, 0, w, h);
+
+                tCtx.strokeStyle = 'rgba(99, 102, 241, 0.08)';
+                tCtx.lineWidth = 1;
+                for (let i = 0; i < w; i += 30) {
+                    tCtx.beginPath(); tCtx.moveTo(i, 0); tCtx.lineTo(i, h); tCtx.stroke();
+                }
+                for (let j = 0; j < h; j += 30) {
+                    tCtx.beginPath(); tCtx.moveTo(0, j); tCtx.lineTo(w, j); tCtx.stroke();
+                }
+
+                tCtx.beginPath();
+                tCtx.arc(ballX, ballY, 25, 0, Math.PI*2);
+                tCtx.fillStyle = 'rgba(59, 130, 246, 0.85)';
+                tCtx.shadowColor = '#3b82f6';
+                tCtx.shadowBlur = 15;
+                tCtx.fill();
+                tCtx.shadowBlur = 0;
+
+                ballX += dx;
+                ballY += dy;
+                if (ballX < 25 || ballX > w - 25) dx = -dx;
+                if (ballY < 25 || ballY > h - 25) dy = -dy;
+
+                tCtx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                tCtx.font = 'bold 22px "Segoe UI", system-ui, sans-serif';
+                tCtx.fillText("DEMO LOGO", 480, 50);
+
+                drawMouseCursor(tCtx, 480 + 40, 50 + 20);
+
+                frame++;
+                const percent = Math.round((frame / maxFrames) * 100);
+                updateProcessingProgress(percent, `正在生成影片影格: ${percent}%`);
+                
+                requestAnimationFrame(renderDemoFrame);
+            }
+
+            renderDemoFrame();
+        }
+
+    </script>
+</body>
+</html>
